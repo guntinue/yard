@@ -29,7 +29,7 @@
   --indigo:#7FA3CC; --indigo-ink:#0E1620; --thread:#E8B53A; --dim:#4A5664;
 }
 *,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:calc(var(--head,190px) + 12px)}
 body{
   margin:0; background:var(--bg); color:var(--ink);
   font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
@@ -295,9 +295,33 @@ setHead();
 window.addEventListener("resize", setHead);
 if (window.ResizeObserver) new ResizeObserver(setHead).observe(head);
 if (document.fonts) document.fonts.ready.then(setHead);
-window.addEventListener("scroll", () => {
-  head.classList.toggle("compact", window.scrollY > 24);
-}, { passive:true });
+// 아이폰은 키보드가 열리면 화면(visual viewport)만 따로 움직여서
+// 고정된 결과 칸이 위로 밀려 사라짐 → 보이는 화면 위치에 맞춰 다시 붙여줌
+const vv = window.visualViewport;
+let raf = 0;
+function pin(){
+  raf = 0;
+  const y = vv ? Math.max(0, vv.offsetTop) : 0;
+  head.style.transform = y > 0.5 ? `translate3d(0,${y}px,0)` : "";
+  head.classList.toggle("compact", window.scrollY + y > 24 || (vv && vv.height < window.innerHeight - 80));
+}
+const queuePin = () => { if (!raf) raf = requestAnimationFrame(pin); };
+window.addEventListener("scroll", queuePin, { passive:true });
+if (vv){
+  vv.addEventListener("scroll", queuePin);
+  vv.addEventListener("resize", queuePin);
+}
+
+// 입력칸을 누르면 결과 칸에 가려지지 않게 살짝 내려서 보여줌
+document.querySelectorAll("input").forEach(inp => inp.addEventListener("focus", () => {
+  setTimeout(() => {
+    const top = inp.getBoundingClientRect().top;
+    const headBottom = head.getBoundingClientRect().bottom;
+    if (top < headBottom + 12) window.scrollBy(0, top - headBottom - 60);
+    pin();
+  }, 300);
+}));
+pin();
 </script>
 </body>
 </html>
