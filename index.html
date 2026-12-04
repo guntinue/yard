@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="IZI 야드계산">
 <title>IZI Fabric 원단 야드 계산기</title>
@@ -16,7 +16,6 @@
   --bg:#E9EDF1; --surface:#FFFFFF; --ink:#1C2733; --muted:#6B7785; --line:#D3DAE1;
   --indigo:#2D4A6B; --indigo-ink:#FFFFFF; --thread:#D9A21B; --dim:#B8C1CA;
   box-sizing:border-box;
-  padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -29,18 +28,26 @@
   --indigo:#7FA3CC; --indigo-ink:#0E1620; --thread:#E8B53A; --dim:#4A5664;
 }
 *,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:calc(var(--head,190px) + 12px)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{
   margin:0; background:var(--bg); color:var(--ink);
   font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   -webkit-text-size-adjust:100%;
 }
-.wrap{max-width:440px;margin:0 auto;padding:calc(var(--head,190px) + 18px) 16px 28px}
+.app{
+  position:fixed; top:0; left:0; right:0; height:var(--vvh,100%);
+  display:flex; flex-direction:column; will-change:transform;
+}
+.scroller{
+  flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain; scroll-padding:16px 0 24px;
+}
+.wrap{max-width:440px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom,0px))}
 
 /* result */
 .result{
-  position:fixed; top:0; left:0; right:0; z-index:10;
-  max-width:440px; margin:0 auto;
+  flex:0 0 auto; position:relative; z-index:10;
+  width:100%; max-width:440px; margin:0 auto;
   background:var(--indigo); color:var(--indigo-ink);
   border-radius:0 0 18px 18px;
   padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 14px;
@@ -114,8 +121,7 @@ body{
 </style>
 </head>
 <body>
-<div class="wrap">
-
+<div class="app" id="app">
   <section class="result" aria-live="polite">
     <div class="brand">IZI Fabric <span>원단 야드 계산기</span></div>
     <div class="result-top">
@@ -124,6 +130,9 @@ body{
     </div>
     <div class="formula" id="formula">가로를 입력하세요</div>
   </section>
+
+<div class="scroller" id="scroller">
+<div class="wrap">
 
   <div class="field">
     <div class="label">구분</div>
@@ -197,6 +206,8 @@ body{
     야드는 반올림 없이 소수 둘째자리까지 표시
   </p>
   <div class="foot"><b>IZI Fabric</b> 에서 제공하는 계산기입니다</div>
+</div>
+</div>
 </div>
 
 <script>
@@ -285,43 +296,46 @@ paintMult();
 $("clear").addEventListener("click", () => { $("w").value = ""; $("h").value = ""; calc(); $("w").focus(); });
 calc();
 
-// 결과 칸 고정: 펼친 높이만큼 본문을 아래로 밀고, 스크롤하면 결과 칸을 작게
-const head = document.querySelector(".result");
-function setHead(){
-  if (head.classList.contains("compact")) return;
-  document.documentElement.style.setProperty("--head", head.offsetHeight + "px");
-}
-setHead();
-window.addEventListener("resize", setHead);
-if (window.ResizeObserver) new ResizeObserver(setHead).observe(head);
-if (document.fonts) document.fonts.ready.then(setHead);
-// 아이폰은 키보드가 열리면 화면(visual viewport)만 따로 움직여서
-// 고정된 결과 칸이 위로 밀려 사라짐 → 보이는 화면 위치에 맞춰 다시 붙여줌
+// ── 결과 칸 항상 보이기 ─────────────────────────────
+// 원인: 아이폰 사파리와 안드로이드 크롬은 키보드가 열리면 '보이는 화면(visual viewport)'만
+// 줄이고 페이지 전체(layout viewport)는 그대로 둔다. position:fixed 는 페이지 전체 기준이라
+// 키보드가 열린 채 스크롤하면 브라우저가 보이는 화면을 페이지 안에서 위아래로 옮기고,
+// 맨 위에 고정한 결과 칸이 화면 밖으로 밀려난다.
+// 해결: 페이지(document)는 아예 스크롤되지 않게 하고, 입력 영역만 안쪽에서 스크롤.
+// 앱 전체를 '보이는 화면' 크기·위치에 맞춰 붙인다.
+const app = $("app"), scroller = $("scroller"), head = document.querySelector(".result");
 const vv = window.visualViewport;
-let raf = 0;
-function pin(){
-  raf = 0;
-  const y = vv ? Math.max(0, vv.offsetTop) : 0;
-  head.style.transform = y > 0.5 ? `translate3d(0,${y}px,0)` : "";
-  head.classList.toggle("compact", window.scrollY + y > 24 || (vv && vv.height < window.innerHeight - 80));
-}
-const queuePin = () => { if (!raf) raf = requestAnimationFrame(pin); };
-window.addEventListener("scroll", queuePin, { passive:true });
-if (vv){
-  vv.addEventListener("scroll", queuePin);
-  vv.addEventListener("resize", queuePin);
-}
+let fullH = window.innerHeight, raf = 0;
 
-// 입력칸을 누르면 결과 칸에 가려지지 않게 살짝 내려서 보여줌
+function fit(){
+  raf = 0;
+  const h = vv ? vv.height : window.innerHeight;
+  const top = vv ? Math.max(0, vv.offsetTop) : 0;
+  fullH = Math.max(fullH, window.innerHeight, h);
+  app.style.setProperty("--vvh", h + "px");
+  app.style.transform = top > 0.5 ? `translate3d(0,${top}px,0)` : "";
+  // 페이지가 밀려 있으면 되돌림 (아이폰이 입력칸을 보여주려고 페이지를 밀 때)
+  if (window.scrollY !== 0 && !(vv && vv.scale > 1.01)) window.scrollTo(0, 0);
+  const keyboard = h < fullH - 120;
+  head.classList.toggle("compact", keyboard || scroller.scrollTop > 24);
+}
+const queueFit = () => { if (!raf) raf = requestAnimationFrame(fit); };
+window.addEventListener("resize", queueFit);
+window.addEventListener("scroll", queueFit, { passive:true });
+window.addEventListener("orientationchange", () => { fullH = 0; queueFit(); });
+scroller.addEventListener("scroll", queueFit, { passive:true });
+if (vv){ vv.addEventListener("resize", queueFit); vv.addEventListener("scroll", queueFit); }
+
+// 입력칸을 누르면 키보드가 다 올라온 뒤 그 칸이 보이도록 안쪽 영역만 스크롤
+function reveal(inp){
+  const sr = scroller.getBoundingClientRect(), r = inp.getBoundingClientRect();
+  if (r.top < sr.top + 12 || r.bottom > sr.bottom - 12)
+    scroller.scrollTop += r.top - sr.top - (sr.height - r.height) / 2;
+}
 document.querySelectorAll("input").forEach(inp => inp.addEventListener("focus", () => {
-  setTimeout(() => {
-    const top = inp.getBoundingClientRect().top;
-    const headBottom = head.getBoundingClientRect().bottom;
-    if (top < headBottom + 12) window.scrollBy(0, top - headBottom - 60);
-    pin();
-  }, 300);
+  [50, 250, 500].forEach(t => setTimeout(() => { fit(); if (document.activeElement === inp) reveal(inp); }, t));
 }));
-pin();
+fit();
 </script>
 </body>
 </html>
