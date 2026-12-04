@@ -16,7 +16,6 @@
   --bg:#E9EDF1; --surface:#FFFFFF; --ink:#1C2733; --muted:#6B7785; --line:#D3DAE1;
   --indigo:#2D4A6B; --indigo-ink:#FFFFFF; --thread:#D9A21B; --dim:#B8C1CA;
   box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
@@ -36,14 +35,24 @@ body{
   font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   -webkit-text-size-adjust:100%;
 }
-.wrap{max-width:440px;margin:0 auto;padding:12px 16px 28px}
+.wrap{max-width:440px;margin:0 auto;padding:calc(var(--head,190px) + 18px) 16px 28px}
 
 /* result */
 .result{
-  position:sticky; top:env(safe-area-inset-top,0px); z-index:5;
+  position:fixed; top:0; left:0; right:0; z-index:10;
+  max-width:440px; margin:0 auto;
   background:var(--indigo); color:var(--indigo-ink);
-  border-radius:0 0 18px 18px; margin:-12px -16px 18px; padding:18px 20px 16px;
+  border-radius:0 0 18px 18px;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 14px;
+  box-shadow:0 6px 18px rgba(20,30,45,.18);
 }
+.result .brand,.result .yard,.result .yard small,.result .widths b,.result .formula{transition:font-size .15s,margin .15s,padding .15s}
+.result.compact .brand{margin-bottom:4px}
+.result.compact .yard{font-size:38px}
+.result.compact .yard small{font-size:18px}
+.result.compact .widths b{font-size:22px}
+.result.compact .formula{margin-top:6px;padding-top:6px;font-size:12px}
+@media (prefers-reduced-motion: reduce){.result *{transition:none !important}}
 .brand{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--thread);margin-bottom:8px}
 .brand span{font-weight:500;letter-spacing:0;color:var(--indigo-ink);opacity:.75;margin-left:6px}
 .foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--muted)}
@@ -111,7 +120,7 @@ body{
     <div class="brand">IZI Fabric <span>원단 야드 계산기</span></div>
     <div class="result-top">
       <div class="yard empty" id="yard">0.00<small>Y</small></div>
-      <div class="widths" id="widthsBox" hidden>폭수<b id="widths">-</b></div>
+      <div class="widths" id="widthsBox">폭수<b id="widths">-</b></div>
     </div>
     <div class="formula" id="formula">가로를 입력하세요</div>
   </section>
@@ -211,7 +220,7 @@ function calc(){
   $("fShape").classList.toggle("off", !small);
   $("fHeight").classList.toggle("off", !small);
   $("fMake").classList.toggle("off", small);
-  $("widthsBox").hidden = !small;
+  $("widthsBox").style.visibility = small ? "visible" : "hidden";
 
   const w = num($("w").value), h = num($("h").value);
   $("multRow").hidden = state.fold !== "나비";
@@ -275,6 +284,20 @@ paintMult();
 ["w","h"].forEach(id => $(id).addEventListener("input", calc));
 $("clear").addEventListener("click", () => { $("w").value = ""; $("h").value = ""; calc(); $("w").focus(); });
 calc();
+
+// 결과 칸 고정: 펼친 높이만큼 본문을 아래로 밀고, 스크롤하면 결과 칸을 작게
+const head = document.querySelector(".result");
+function setHead(){
+  if (head.classList.contains("compact")) return;
+  document.documentElement.style.setProperty("--head", head.offsetHeight + "px");
+}
+setHead();
+window.addEventListener("resize", setHead);
+if (window.ResizeObserver) new ResizeObserver(setHead).observe(head);
+if (document.fonts) document.fonts.ready.then(setHead);
+window.addEventListener("scroll", () => {
+  head.classList.toggle("compact", window.scrollY > 24);
+}, { passive:true });
 </script>
 </body>
 </html>
