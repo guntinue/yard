@@ -125,13 +125,19 @@ body{
   </div>
 
   <div class="field">
-    <div class="label">주름 <span id="foldHint">나비 배수 입력 · 평식 ×1.5</span></div>
+    <div class="label">주름 <span id="foldHint">나비 배수 입력 · 대폭 평식 실측/제작</span></div>
     <div class="seg" data-key="fold">
       <button data-v="나비">나비</button>
       <button data-v="평식">평식</button>
     </div>
     <div class="multRow" id="multRow">
       <label class="num multIn"><em>나비 배수 ×</em><input id="mult" type="text" inputmode="decimal" autocomplete="off" placeholder="2"><em>배</em></label>
+    </div>
+    <div class="multRow" id="sizeRow">
+      <div class="seg" data-key="size">
+        <button data-v="실측">실측 사이즈 ×1.5</button>
+        <button data-v="제작">제작 사이즈 ×1</button>
+      </div>
     </div>
   </div>
 
@@ -173,6 +179,8 @@ body{
 
   <p class="note">
     나비 배수는 기본 2배, 직접 입력 가능 (비우면 2배)<br>
+    대폭 평식: 실측 사이즈는 ×1.5, 제작 사이즈는 받은 치수 그대로(×1)<br>
+    소폭 평식은 항상 ×1.5<br>
     대폭: (가로 × 배수 + 시접) ÷ 91.44<br>
     소폭: 폭수 × (높이 + 하단시접 30, 형상 시 35) ÷ 91.44<br>
     소폭 폭수: 가로 × 배수 ÷ 140, 소수 첫째자리 3 이상이면 올림<br>
@@ -185,13 +193,14 @@ body{
 <script>
 const CFG = { yard:91.44, mult:{나비:2, 평식:1.5}, seam:{"1조":40, "1장":20},
               smallWidth:140, hem:30, shapeHem:5, roundAt:3 };
-const state = { type:"대폭", fold:"나비", shape:"O", make:"1조", unit:"cm", mult:2 };
+const state = { type:"대폭", fold:"나비", shape:"O", make:"1조", unit:"cm", mult:2, size:"실측" };
 
 try {
   const saved = JSON.parse(localStorage.getItem("yardcalc") || "null");
   if (saved) Object.assign(state, saved);
 } catch(e) {}
 
+state.size = "실측";   // 열 때마다 기본 실측
 const $ = id => document.getElementById(id);
 const num = v => { const n = parseFloat(String(v).replace(/,/g,"")); return isFinite(n) && n > 0 ? n : null; };
 const trunc2 = v => Math.floor(v * 100 + 1e-9) / 100;
@@ -206,7 +215,8 @@ function calc(){
 
   const w = num($("w").value), h = num($("h").value);
   $("multRow").hidden = state.fold !== "나비";
-  const m = state.fold === "나비" ? state.mult : CFG.mult.평식;
+  $("sizeRow").hidden = state.fold !== "평식" || small;
+  const m = state.fold === "나비" ? state.mult : (!small && state.size === "제작" ? 1 : CFG.mult.평식);
   let y = null, f = "가로를 입력하세요";
   $("wHint").hidden = !small;
   $("unitSeg").hidden = !small;
